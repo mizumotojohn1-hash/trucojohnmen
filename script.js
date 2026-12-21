@@ -13,10 +13,11 @@ const telaMesas = document.getElementById("tela-mesas");
 const telaPerfil = document.getElementById("tela-perfil");
 const telaJogo = document.getElementById("tela-jogo");
 
-// --- OVERLAY DE GRITOS ---
+// --- OVERLAY DE GRITOS, PONTOS E EMBARALHAMENTO ---
 const overlayGrito = document.getElementById("overlay-grito");
 const textoGrito = document.getElementById("texto-grito");
 const subtextoGrito = document.getElementById("subtexto-grito");
+const animEmbaralharEl = document.getElementById("animacao-embaralhar");
 
 // --- MESAS, RANKING E PERFIL ---
 const nomeJogadorTopo = document.getElementById("nome-jogador-topo");
@@ -59,11 +60,7 @@ let mesaAtualId = null;
 let modoPartidaAtual = "x1";
 let mesaSempreEscuro = false;
 
-// --- HISTÓRICO LOCAL ---
-function obterEstatisticas() {
-  return JSON.parse(localStorage.getItem("truco_stats")) || { x1: {}, duplas: {}, escuro: {}, contra: {} };
-}
-
+// --- HISTÓRICO DE VITÓRIAS CONTRA CADA JOGADOR (FIREBASE) ---
 function renderizarVitoriasContra() {
   const contraOnline = (cacheRankingsOnline && cacheRankingsOnline.contra) || {};
   const meuHist = contraOnline[usuarioAtual] || {};
@@ -239,7 +236,16 @@ function abrirPerfil() {
   mostrarTela(telaPerfil);
 }
 
-// --- ANIMAÇÃO DOS GRITOS ---
+// --- ANIMAÇÕES: GRITOS, PONTOS E EMBARALHAMENTO ---
+function mostrarAnimacaoEmbaralhar() {
+  if (!animEmbaralharEl) return;
+  animEmbaralharEl.classList.remove("escondido");
+  void animEmbaralharEl.offsetWidth;
+  setTimeout(() => {
+    animEmbaralharEl.classList.add("escondido");
+  }, 1100);
+}
+
 function mostrarAnimacaoGrito(tipo, subtexto) {
   const textos = {
     3: "🔥 TRUCO! 🔥",
@@ -256,6 +262,15 @@ function mostrarAnimacaoGrito(tipo, subtexto) {
   void telaJogo.offsetWidth;
   telaJogo.classList.add("tremer-tela");
   setTimeout(() => overlayGrito.classList.add("escondido"), 1250);
+}
+
+function mostrarAnimacaoPonto(ganhamos, valor, motivo = "") {
+  overlayGrito.className = `overlay-grito ${ganhamos ? "grito-ponto-nos" : "grito-ponto-eles"}`;
+  textoGrito.textContent = ganhamos
+    ? `+${valor} PT${valor > 1 ? "S" : ""} NÓS!`
+    : `+${valor} PT${valor > 1 ? "S" : ""} ELES!`;
+  subtextoGrito.textContent = motivo || (ganhamos ? "Boa! Ponto da sua dupla!" : "Ponto do adversário");
+  setTimeout(() => overlayGrito.classList.add("escondido"), 1700);
 }
 
 // --- LOGIN / PERFIL / MESAS ---
@@ -470,8 +485,11 @@ let maxJogadoresMesa = 2;
 let mesaDadosCache = {};
 let estadoOnline = null;
 let ocultarCarta = false;
+let enviandoJogada = false;
 let ultimoGritoVisto = 0;
-let cacheRankingsOnline = { x1: {}, duplas: {}, escuro: {} };
+let ultimoAvisoPontoVisto = 0;
+let ultimaMaoEmbaralhada = 0;
+let cacheRankingsOnline = { x1: {}, duplas: {}, escuro: {}, contra: {} };
 
 // Time: j1 e j3 = "nos" | j2 e j4 = "eles"
 function timeDoSlot(slot) {
@@ -496,7 +514,6 @@ function proximoSlot(slotAtual) {
   return ordem[(idx + 1) % ordem.length];
 }
 
-// Posições relativas na tela para que VOCÊ fique sempre embaixo
 function obterMapaPosicoes() {
   if (maxJogadoresMesa === 2) {
     return {
@@ -509,14 +526,14 @@ function obterMapaPosicoes() {
   const ordem = ["j1", "j2", "j3", "j4"];
   const i = ordem.indexOf(meuSlot);
   return {
-    baixo: ordem[i],               // Você
-    esquerda: ordem[(i + 1) % 4],  // Próximo (ELES)
-    topo: ordem[(i + 2) % 4],      // Sua Dupla (NÓS)
-    direita: ordem[(i + 3) % 4],   // Adversário da direita (ELES)
+    baixo: ordem[i],
+    esquerda: ordem[(i + 1) % 4],
+    topo: ordem[(i + 2) % 4],
+    direita: ordem[(i + 3) % 4],
   };
 }
 
-// --- RANKING ONLINE (FIREBASE) ---
+// --- RANKING ONLINE E CONFRONTOS (FIREBASE) ---
 function registrarVitoriaOnline(nomeVencedor, modo, isEscuro, adversarios = []) {
   if (!nomeVencedor) return;
   db.ref(`stats/${modo}/${nomeVencedor}`).transaction((atual) => (atual || 0) + 1);
@@ -632,6 +649,8 @@ function iniciarNovaMaoOnline(placarNos = 0, placarEles = 0, quemComeca = "j1") 
   refMesaAtual.child("jogo").set({
     idMao: Date.now(),
     status: "jogando",
+    maoEncerrada: false,
+    avisoPonto: null,
     vira,
     maos,
     mesa: {},
@@ -659,7 +678,6 @@ function escutarMesaOnline() {
     const presentes = slots.filter((s) => mesa[s] && mesa[s].nome);
     const pos = obterMapaPosicoes();
 
-    // Barra superior de times no 2x2
     if (maxJogadoresMesa === 4 && listaJogadoresEl) {
       listaJogadoresEl.classList.remove("escondido");
       listaJogadoresEl.innerHTML = "";
@@ -675,7 +693,6 @@ function escutarMesaOnline() {
       listaJogadoresEl.classList.add("escondido");
     }
 
-    // Atualiza nomes e avatares nas 4 posições da mesa
     const jTopo = mesa[pos.topo];
     nomeAdversarioJogo.textContent = jTopo?.nome || "Aguardando...";
     avatarAdversarioJogoEl.innerHTML = jTopo?.avatar ? gerarSvgAvatar(jTopo.avatar) : "";
@@ -694,7 +711,7 @@ function escutarMesaOnline() {
       return;
     }
 
-const jogoSemMaos = mesa.jogo && (!mesa.jogo.maos || !mesa.jogo.maos[meuSlot]);
+    const jogoSemMaos = mesa.jogo && (!mesa.jogo.maos || !mesa.jogo.maos[meuSlot]);
     if (meuSlot === "j1" && (!mesa.jogo || mesa.jogo.status === "aguardando" || jogoSemMaos)) {
       iniciarNovaMaoOnline(0, 0, "j1");
     }
@@ -706,9 +723,15 @@ const jogoSemMaos = mesa.jogo && (!mesa.jogo.maos || !mesa.jogo.maos[meuSlot]);
   });
 }
 
-
 function renderizarJogoOnline(jogo, pos) {
-    if (!jogo || !jogo.vira || !jogo.maos) return;
+  if (!jogo || !jogo.vira || !jogo.maos) return;
+
+  // Dispara embaralhamento no PC e no celular toda vez que uma mão nova começa
+  if (jogo.idMao && jogo.idMao !== ultimaMaoEmbaralhada && jogo.status === "jogando") {
+    ultimaMaoEmbaralhada = jogo.idMao;
+    mostrarAnimacaoEmbaralhar();
+  }
+
   const idxManilha = obterIdxManilha(jogo.vira);
   const valorManilha = VALORES[idxManilha];
   const mTime = meuTime();
@@ -726,13 +749,11 @@ function renderizarJogoOnline(jogo, pos) {
   viraSlot.innerHTML = criarHtmlCarta(jogo.vira, true, false);
   badgeManilha.textContent = `MANILHA: ${valorManilha}`;
 
-  // Destaca de quem é a vez
   document.querySelector(".area-jogador .avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.baixo);
   document.querySelector(".area-topo-mesa .avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.topo);
   areaEsquerdaEl.querySelector(".avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.esquerda);
   areaDireitaEl.querySelector(".avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.direita);
 
-  // Cartas jogadas na mesa (em cada uma das 4 posições)
   const cartasMesa = jogo.mesa || {};
   const renderSlotMesa = (el, slot) => {
     const c = slot ? cartasMesa[slot] : null;
@@ -745,7 +766,6 @@ function renderizarJogoOnline(jogo, pos) {
     renderSlotMesa(cartaMesaDireitaSlot, pos.direita);
   }
 
-  // Minha mão
   const maos = jogo.maos || {};
   const minhaMao = maos[meuSlot] || [];
   minhasCartasEl.innerHTML = "";
@@ -761,7 +781,6 @@ function renderizarJogoOnline(jogo, pos) {
     minhasCartasEl.appendChild(el);
   });
 
-  // Cartas viradas dos outros jogadores
   const maoTopo = maos[pos.topo] || [];
   cartasAdvEl.innerHTML = maoTopo.map(() => `<div class="carta-verso"></div>`).join("");
   if (maxJogadoresMesa === 4) {
@@ -771,14 +790,12 @@ function renderizarJogoOnline(jogo, pos) {
     cartasDireitaEl.innerHTML = maoDir.map(() => `<div class="carta-verso-lateral"></div>`).join("");
   }
 
-  // Botões
   btnTruco.disabled = !ehMinhaVez || valorMao >= 12;
   btnEsconder.disabled = !ehMinhaVez || mesaSempreEscuro;
   btnCorrer.disabled = !ehMinhaVez;
   const proxValor = ESCALA_TRUCO[ESCALA_TRUCO.indexOf(valorMao) + 1];
   btnTruco.textContent = proxValor ? NOMES_APOSTAS[proxValor] : "MÁXIMO";
 
-  // Pedido de truco (qualquer um da dupla adversária pode responder)
   if (jogo.pedidoTruco) {
     const p = jogo.pedidoTruco;
     const pediDoMeuTime = timeDoSlot(p.de) === mTime;
@@ -805,6 +822,12 @@ function renderizarJogoOnline(jogo, pos) {
     mostrarAnimacaoGrito(jogo.grito.valor, jogo.grito.texto);
   }
 
+  if (jogo.avisoPonto && jogo.avisoPonto.id !== ultimoAvisoPontoVisto) {
+    ultimoAvisoPontoVisto = jogo.avisoPonto.id;
+    const ganhamos = jogo.avisoPonto.time === mTime;
+    mostrarAnimacaoPonto(ganhamos, jogo.avisoPonto.valor, jogo.avisoPonto.motivo);
+  }
+
   if (jogo.status === "fim") {
     const venci = jogo.vencedorTime === mTime;
     document.getElementById("titulo-fim-jogo").textContent = venci ? "🏆 Sua dupla venceu!" : "Vocês perderam!";
@@ -814,7 +837,6 @@ function renderizarJogoOnline(jogo, pos) {
     painelFimJogo.classList.add("escondido");
   }
 }
-let enviandoJogada = false;
 
 function jogarCartaOnline(idxCarta) {
   if (!estadoOnline || estadoOnline.turno !== meuSlot || estadoOnline.status !== "jogando" || enviandoJogada) return;
@@ -864,7 +886,7 @@ function jogarCartaOnline(idxCarta) {
 }
 
 function resolverRodadaOnline(mesaCompleta, idMaoAtual) {
-  if (!estadoOnline || estadoOnline.idMao !== idMaoAtual) return;
+  if (!estadoOnline || estadoOnline.idMao !== idMaoAtual || estadoOnline.maoEncerrada) return;
 
   const idxManilha = obterIdxManilha(estadoOnline.vira);
   const slots = ordemSlotsMesa();
@@ -913,49 +935,70 @@ function resolverRodadaOnline(mesaCompleta, idMaoAtual) {
   }
 }
 
-function encerrarMaoOnline(timeVencedor, idMaoAtual = null) {
-  if (!estadoOnline) return;
-  if (idMaoAtual && estadoOnline.idMao !== idMaoAtual) return;
+function encerrarMaoOnline(timeVencedor, idMaoAtual = null, motivo = "") {
+  if (!refMesaAtual || !estadoOnline) return;
+  const targetIdMao = idMaoAtual || estadoOnline.idMao;
+  const refJogo = refMesaAtual.child("jogo");
 
-  const valor = Number(estadoOnline.valorMao) || 1;
-  const pts = {
-    nos: Number(estadoOnline.pontos?.nos) || 0,
-    eles: Number(estadoOnline.pontos?.eles) || 0,
-  };
-  pts[timeVencedor] = Math.min(12, pts[timeVencedor] + valor);
+  // TRANSACTION: garante que APENAS 1 navegador consiga somar o ponto desta mão
+  refJogo.transaction((jogo) => {
+    if (!jogo) return jogo;
+    if (jogo.idMao !== targetIdMao) return;
+    if (jogo.maoEncerrada) return;
 
- if (pts[timeVencedor] >= 12) {
-    if (!estadoOnline.rankingSalvo) {
-      const slots = ordemSlotsMesa();
-      const adversarios = slots
-        .filter((s) => timeDoSlot(s) !== timeVencedor && mesaDadosCache[s]?.nome)
-        .map((s) => mesaDadosCache[s].nome);
+    const valor = Number(jogo.valorMao) || 1;
+    const pts = {
+      nos: Number(jogo.pontos?.nos) || 0,
+      eles: Number(jogo.pontos?.eles) || 0,
+    };
+    pts[timeVencedor] = Math.min(12, pts[timeVencedor] + valor);
 
-      slots.forEach((s) => {
-        if (timeDoSlot(s) === timeVencedor && mesaDadosCache[s]?.nome) {
-          registrarVitoriaOnline(mesaDadosCache[s].nome, modoPartidaAtual, mesaSempreEscuro, adversarios);
-        }
-      });
+    jogo.maoEncerrada = true;
+    jogo.pontos = pts;
+    jogo.turno = null;
+    jogo.pedidoTruco = null;
+    jogo.avisoPonto = {
+      id: Date.now(),
+      time: timeVencedor,
+      valor,
+      motivo,
+    };
+
+    if (pts[timeVencedor] >= 12) {
+      jogo.status = "fim";
+      jogo.vencedorTime = timeVencedor;
+      jogo.mensagem = "Fim de Jogo!";
+    } else {
+      jogo.status = "pausa";
+      jogo.mensagem = `+${valor} ponto(s) para ${timeVencedor === "nos" ? "NÓS" : "ELES"}!`;
     }
-    refMesaAtual.child("jogo").update({
-      status: "fim",
-      pontos: pts,
-      vencedorTime: timeVencedor,
-      pedidoTruco: null,
-      rankingSalvo: true,
-    });
-  } else {
-    const quemComeca = timeVencedor === "nos" ? "j1" : "j2";
-    refMesaAtual.child("jogo").update({
-      status: "pausa",
-      pontos: pts,
-      turno: null,
-      mensagem: `+${valor} ponto(s) para ${timeVencedor === "nos" ? "NÓS" : "ELES"}!`,
-    });
-    setTimeout(() => {
-      iniciarNovaMaoOnline(pts.nos, pts.eles, quemComeca);
-    }, 1500);
-  }
+    return jogo;
+  }, (error, committed, snapshot) => {
+    if (error || !committed) return;
+    const jogoAtualizado = snapshot.val();
+    if (!jogoAtualizado) return;
+
+    if (jogoAtualizado.status === "fim") {
+      if (!jogoAtualizado.rankingSalvo) {
+        const slots = ordemSlotsMesa();
+        const adversarios = slots
+          .filter((s) => timeDoSlot(s) !== timeVencedor && mesaDadosCache[s]?.nome)
+          .map((s) => mesaDadosCache[s].nome);
+
+        slots.forEach((s) => {
+          if (timeDoSlot(s) === timeVencedor && mesaDadosCache[s]?.nome) {
+            registrarVitoriaOnline(mesaDadosCache[s].nome, modoPartidaAtual, mesaSempreEscuro, adversarios);
+          }
+        });
+        refJogo.update({ rankingSalvo: true });
+      }
+    } else {
+      const quemComeca = timeVencedor === "nos" ? "j1" : "j2";
+      setTimeout(() => {
+        iniciarNovaMaoOnline(jogoAtualizado.pontos.nos, jogoAtualizado.pontos.eles, quemComeca);
+      }, 2200);
+    }
+  });
 }
 
 // --- BOTÕES DE AÇÃO ---
@@ -992,11 +1035,11 @@ document.getElementById("btn-aumentar-truco").addEventListener("click", () => {
 });
 
 document.getElementById("btn-correr-truco").addEventListener("click", () => {
-  encerrarMaoOnline(timeAdversario());
+  encerrarMaoOnline(timeAdversario(), estadoOnline?.idMao, "Adversário correu!");
 });
 
 btnCorrer.addEventListener("click", () => {
-  encerrarMaoOnline(timeAdversario());
+  encerrarMaoOnline(timeAdversario(), estadoOnline?.idMao, "Correu da mão!");
 });
 
 btnRevanche.addEventListener("click", () => {

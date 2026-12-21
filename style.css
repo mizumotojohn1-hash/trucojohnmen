@@ -34,7 +34,7 @@ body {
   display: none !important;
 }
 
-/* --- OVERLAY DE ANIMAÇÃO DOS GRITOS --- */
+/* --- OVERLAY DE ANIMAÇÃO DOS GRITOS E PONTOS --- */
 .overlay-grito {
   position: fixed;
   inset: 0;
@@ -45,11 +45,12 @@ body {
   align-items: center;
   pointer-events: none;
   background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 
 .texto-grito {
-  font-size: 3.1rem;
+  font-size: 3rem;
   font-weight: 900;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -60,7 +61,7 @@ body {
 
 .subtexto-grito {
   margin-top: 8px;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
   background: rgba(0, 0, 0, 0.7);
   padding: 6px 16px;
@@ -70,6 +71,7 @@ body {
 .overlay-grito.grito-3 .texto-grito {
   color: #fff;
   text-shadow: 0 5px 0 #8e0000, 0 0 28px #ff5252;
+  -webkit-animation: animTruco3 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
   animation: animTruco3 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
 }
 
@@ -84,6 +86,7 @@ body {
   color: #111;
   background: linear-gradient(135deg, #fff176 0%, #f5c518 60%, #ff8f00 100%);
   box-shadow: 0 0 36px rgba(245, 197, 24, 0.95);
+  -webkit-animation: animSeis6 0.65s ease-in-out forwards;
   animation: animSeis6 0.65s ease-in-out forwards;
 }
 
@@ -100,6 +103,7 @@ body {
   color: #fff;
   background: linear-gradient(135deg, #e040fb 0%, #7b1fa2 100%);
   box-shadow: 0 0 42px rgba(224, 64, 251, 0.95);
+  -webkit-animation: animNove9 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   animation: animNove9 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -115,6 +119,7 @@ body {
   background: linear-gradient(90deg, #ff1744, #ff9100, #ffd600, #00e676, #2979ff, #d500f9);
   background-size: 300% 300%;
   box-shadow: 0 0 50px rgba(255, 214, 0, 0.95);
+  -webkit-animation: animDoze12 0.8s ease-in-out forwards, fundoArcoIris 1s linear infinite;
   animation: animDoze12 0.8s ease-in-out forwards, fundoArcoIris 1s linear infinite;
 }
 
@@ -136,6 +141,7 @@ body {
   background: linear-gradient(135deg, #263238 0%, #000000 100%);
   border: 3px solid #f5c518;
   box-shadow: 0 0 40px rgba(245, 197, 24, 0.7);
+  -webkit-animation: animTruco3 0.6s ease-out forwards;
   animation: animTruco3 0.6s ease-out forwards;
 }
 
@@ -143,10 +149,40 @@ body {
   color: #111;
   background: linear-gradient(135deg, #f5c518 0%, #ff9800 100%);
   box-shadow: 0 0 36px rgba(255, 152, 0, 0.9);
+  -webkit-animation: animTruco3 0.6s ease-out forwards;
   animation: animTruco3 0.6s ease-out forwards;
 }
 
+/* --- MINI ANIMAÇÃO DE PONTO VENCIDO --- */
+.overlay-grito.grito-ponto-nos .texto-grito {
+  color: #111;
+  background: linear-gradient(135deg, #a5f3c4 0%, #2ecc71 100%);
+  box-shadow: 0 0 36px rgba(46, 204, 113, 0.95);
+  -webkit-animation: animPontoVencido 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+  animation: animPontoVencido 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+}
+
+.overlay-grito.grito-ponto-eles .texto-grito {
+  color: #fff;
+  background: linear-gradient(135deg, #ff8a80 0%, #e74c3c 100%);
+  box-shadow: 0 0 36px rgba(231, 76, 60, 0.95);
+  -webkit-animation: animPontoVencido 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+  animation: animPontoVencido 0.55s cubic-bezier(0.17, 0.89, 0.32, 1.49) forwards;
+}
+
+@keyframes animPontoVencido {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@-webkit-keyframes animPontoVencido {
+  0% { -webkit-transform: scale(0.4); opacity: 0; }
+  60% { -webkit-transform: scale(1.12); opacity: 1; }
+  100% { -webkit-transform: scale(1); opacity: 1; }
+}
+
 .tremer-tela {
+  -webkit-animation: shakeTela 0.45s linear;
   animation: shakeTela 0.45s linear;
 }
 
@@ -189,7 +225,6 @@ body {
   gap: 3px;
 }
 
-/* Destaque visual de quem é a vez */
 .avatar-tag.vez-ativa .avatar-circulo {
   border-color: #69f0ae;
   box-shadow: 0 0 14px rgba(105, 240, 174, 0.95);
@@ -204,6 +239,7 @@ body {
 
 .card-auth {
   background: rgba(0, 0, 0, 0.48);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 22px;
@@ -623,7 +659,6 @@ body {
 .bolinha.vitoria-eles { background: #e74c3c; border-color: #ff9a8f; }
 .bolinha.empate { background: #f5c518; border-color: #fff3b0; }
 
-/* Lista dos 4 jogadores nas mesas 2x2 */
 .lista-jogadores-mesa {
   display: flex;
   justify-content: center;
@@ -720,7 +755,6 @@ body {
   gap: 10px;
 }
 
-/* --- JOGADORES LATERAIS (ESQUERDA E DIREITA NO 2x2) --- */
 .area-lateral {
   position: absolute;
   top: 52%;
@@ -856,6 +890,7 @@ body {
   inset: 0;
   z-index: 800;
   background: rgba(0, 0, 0, 0.78);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
@@ -1020,12 +1055,15 @@ body {
   color: #f5c518;
 }
 
-/* --- ANIMAÇÃO DE EMBARALHAR --- */
+/* --- ANIMAÇÃO DE EMBARALHAR (COMPATÍVEL COM PC, ANDROID E iOS) --- */
 .embaralhar-overlay {
   position: absolute;
   inset: 0;
   background: rgba(8, 48, 24, 0.82);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1053,12 +1091,33 @@ body {
   50% { transform: translateX(18px) rotate(6deg); }
   75% { transform: translateX(-22px) rotate(-8deg); }
 }
+@-webkit-keyframes embaralharEsq {
+  0%, 100% { -webkit-transform: translateX(0) rotate(0deg); }
+  25% { -webkit-transform: translateX(-34px) rotate(-14deg); }
+  50% { -webkit-transform: translateX(18px) rotate(6deg); }
+  75% { -webkit-transform: translateX(-22px) rotate(-8deg); }
+}
 @keyframes embaralharDir {
   0%, 100% { transform: translateX(0) rotate(0deg); }
   25% { transform: translateX(34px) rotate(14deg); }
   50% { transform: translateX(-18px) rotate(-6deg); }
   75% { transform: translateX(22px) rotate(8deg); }
 }
-.carta-monte.c1 { animation: embaralharEsq 0.45s ease-in-out infinite; }
-.carta-monte.c2 { animation: embaralharDir 0.45s ease-in-out infinite; }
-.carta-monte.c3 { transform: rotate(2deg); }
+@-webkit-keyframes embaralharDir {
+  0%, 100% { -webkit-transform: translateX(0) rotate(0deg); }
+  25% { -webkit-transform: translateX(34px) rotate(14deg); }
+  50% { -webkit-transform: translateX(-18px) rotate(-6deg); }
+  75% { -webkit-transform: translateX(22px) rotate(8deg); }
+}
+.carta-monte.c1 {
+  -webkit-animation: embaralharEsq 0.45s ease-in-out infinite;
+  animation: embaralharEsq 0.45s ease-in-out infinite;
+}
+.carta-monte.c2 {
+  -webkit-animation: embaralharDir 0.45s ease-in-out infinite;
+  animation: embaralharDir 0.45s ease-in-out infinite;
+}
+.carta-monte.c3 {
+  -webkit-transform: rotate(2deg);
+  transform: rotate(2deg);
+}
