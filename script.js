@@ -273,7 +273,7 @@ function mostrarAnimacaoPonto(ganhamos, valor, motivo = "") {
   setTimeout(() => overlayGrito.classList.add("escondido"), 1700);
 }
 
-// --- LOGIN / PERFIL / MESAS ---
+// --- LOGIN / PERFIL / MESAS (INTEGRADO AO FIREBASE) ---
 abaLogin.addEventListener("click", () => {
   modoAtual = "login";
   abaLogin.classList.add("ativa");
@@ -693,6 +693,7 @@ function iniciarNovaMaoOnline(placarNos = 0, placarEles = 0, quemComeca = "j1") 
     maos,
     mesa: {},
     turno: quemComeca,
+    peInicial: quemComeca,
     primeiroDaRodada: quemComeca,
     valorMao: 1,
     pontos: { nos: placarNos, eles: placarEles },
@@ -749,8 +750,8 @@ function escutarMesaOnline() {
       return;
     }
 
-    const jogoSemMaos = mesa.jogo && (!mesa.jogo.maos || !mesa.jogo.maos[meuSlot]);
-    if (meuSlot === "j1" && (!mesa.jogo || mesa.jogo.status === "aguardando" || jogoSemMaos)) {
+    // Só inicia uma partida do zero (0x0) se ainda não existir jogo ou se estiver "aguardando"
+    if (meuSlot === "j1" && (!mesa.jogo || mesa.jogo.status === "aguardando")) {
       iniciarNovaMaoOnline(0, 0, "j1");
     }
 
@@ -941,6 +942,7 @@ function resolverRodadaOnline(mesaCompleta, idMaoAtual) {
   if (!estadoOnline || estadoOnline.idMao !== idMaoAtual || estadoOnline.maoEncerrada) return;
 
   const slots = ordemSlotsMesa();
+  // Trava de segurança: nunca resolve nem embaralha se faltar carta de algum jogador
   const todosJogaram = slots.every((s) => mesaCompleta && !!mesaCompleta[s]);
   if (!todosJogaram) return;
 
@@ -1048,10 +1050,10 @@ function encerrarMaoOnline(timeVencedor, idMaoAtual = null, motivo = "") {
         refJogo.update({ rankingSalvo: true });
       }
     } else {
-      const quemComeca = timeVencedor === "nos" ? "j1" : "j2";
+      // Sequência fixa de quem começa a próxima mão (j1 -> j2 -> j3 -> j4)
+      const quemComeca = proximoSlot(jogoAtualizado.peInicial || "j1");
       const idMaoEncerrada = jogoAtualizado.idMao;
       setTimeout(() => {
-        // Só embaralha se a mesa ainda estiver nessa mão pausada (evita embaralhamento duplo)
         refJogo.once("value").then((snap) => {
           const j = snap.val();
           if (j && j.idMao === idMaoEncerrada && j.status === "pausa") {
@@ -1115,4 +1117,10 @@ function sairDaMesaOnline() {
     refMesaAtual = null;
     meuSlot = null;
   }
+  estadoOnline = null;
+  ultimaMaoEmbaralhada = 0;
+  ultimoGritoVisto = 0;
+  ultimoAvisoPontoVisto = 0;
+  enviandoJogada = false;
+  ocultarCarta = false;
 }
