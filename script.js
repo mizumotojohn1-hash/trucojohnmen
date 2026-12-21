@@ -297,31 +297,71 @@ btnAuth.addEventListener("click", () => {
   const senha = inputSenha.value.trim();
   const confirmar = inputConfirmar.value.trim();
   msgAuth.style.color = "#ff8a80";
-  if (!usuario || !senha) { msgAuth.textContent = "Preencha usuário e senha."; return; }
 
-  const contas = JSON.parse(localStorage.getItem("truco_contas")) || {};
-  if (modoAtual === "cadastro") {
-    if (senha.length < 4) { msgAuth.textContent = "A senha precisa ter pelo menos 4 caracteres."; return; }
-    if (senha !== confirmar) { msgAuth.textContent = "As senhas não coincidem."; return; }
-    if (contas[usuario]) { msgAuth.textContent = "Esse nome de usuário já existe!"; return; }
-    contas[usuario] = { senha, avatar: { ...avatarPadrao } };
-    localStorage.setItem("truco_contas", JSON.stringify(contas));
-    msgAuth.style.color = "#69f0ae";
-    msgAuth.textContent = "Conta criada! Agora faça login.";
-    abaLogin.click();
-    inputUsuario.value = usuario;
-    inputSenha.value = "";
-    inputConfirmar.value = "";
-  } else {
-    if (!contas[usuario] || contas[usuario].senha !== senha) { msgAuth.textContent = "Usuário ou senha incorretos."; return; }
-    usuarioAtual = usuario;
-    avatarJogador = contas[usuario].avatar ? { ...avatarPadrao, ...contas[usuario].avatar } : { ...avatarPadrao };
-    localStorage.setItem("truco_usuario_logado", usuario);
-    nomeJogadorTopo.textContent = usuario;
-    nomeJogadorJogo.textContent = usuario;
-    atualizarAvataresNaTela();
-    mostrarTela(telaMesas);
+  if (!usuario || !senha) {
+    msgAuth.textContent = "Preencha usuário e senha.";
+    return;
   }
+
+  // Bloqueia caracteres que o Firebase não aceita em nomes de chave
+  if (/[.#$\[\]\/]/.test(usuario)) {
+    msgAuth.textContent = "Não use . # $ [ ] ou / no nome de usuário.";
+    return;
+  }
+
+  const refUsuario = db.ref(`usuarios/${usuario}`);
+  btnAuth.disabled = true;
+  msgAuth.style.color = "#f5c518";
+  msgAuth.textContent = "Conectando...";
+
+  refUsuario.once("value").then((snapshot) => {
+    const conta = snapshot.val();
+    msgAuth.style.color = "#ff8a80";
+
+    if (modoAtual === "cadastro") {
+      if (senha.length < 4) {
+        msgAuth.textContent = "A senha precisa ter pelo menos 4 caracteres.";
+        return;
+      }
+      if (senha !== confirmar) {
+        msgAuth.textContent = "As senhas não coincidem.";
+        return;
+      }
+      if (conta) {
+        msgAuth.textContent = "Esse nome de usuário já existe!";
+        return;
+      }
+
+      return refUsuario.set({ senha, avatar: { ...avatarPadrao } }).then(() => {
+        msgAuth.style.color = "#69f0ae";
+        msgAuth.textContent = "Conta criada! Agora faça login.";
+        abaLogin.click();
+        inputUsuario.value = usuario;
+        inputSenha.value = "";
+        inputConfirmar.value = "";
+      });
+    } else {
+      if (!conta || conta.senha !== senha) {
+        msgAuth.textContent = "Usuário ou senha incorretos.";
+        return;
+      }
+
+      usuarioAtual = usuario;
+      avatarJogador = conta.avatar
+        ? { ...avatarPadrao, ...conta.avatar }
+        : { ...avatarPadrao };
+      localStorage.setItem("truco_usuario_logado", usuario);
+      nomeJogadorTopo.textContent = usuario;
+      nomeJogadorJogo.textContent = usuario;
+      atualizarAvataresNaTela();
+      mostrarTela(telaMesas);
+    }
+  }).catch(() => {
+    msgAuth.style.color = "#ff8a80";
+    msgAuth.textContent = "Erro ao conectar no servidor. Tente novamente.";
+  }).finally(() => {
+    btnAuth.disabled = false;
+  });
 });
 
 btnPerfilTopo.addEventListener("click", abrirPerfil);
@@ -329,13 +369,11 @@ btnAbrirPerfil.addEventListener("click", abrirPerfil);
 btnVoltarPerfil.addEventListener("click", () => mostrarTela(telaMesas));
 
 btnSalvarPerfil.addEventListener("click", () => {
-  const contas = JSON.parse(localStorage.getItem("truco_contas")) || {};
-  if (contas[usuarioAtual]) {
-    contas[usuarioAtual].avatar = { ...avatarJogador };
-    localStorage.setItem("truco_contas", JSON.stringify(contas));
-  }
-  atualizarAvataresNaTela();
-  mostrarTela(telaMesas);
+  if (!usuarioAtual) return;
+  db.ref(`usuarios/${usuarioAtual}/avatar`).set({ ...avatarJogador }).then(() => {
+    atualizarAvataresNaTela();
+    mostrarTela(telaMesas);
+  });
 });
 
 cardsMesa.forEach((card) => {
