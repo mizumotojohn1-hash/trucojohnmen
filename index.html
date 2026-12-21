@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TRUCATHOS" />
+
+  <title>TRUCATHOS</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="theme-color" content="#0d4b26" />
+</head>
+<body>
+
+  <!-- OVERLAY DE ANIMAÇÃO DOS GRITOS -->
+  <div id="overlay-grito" class="overlay-grito escondido">
+    <div id="texto-grito" class="texto-grito">TRUCO!</div>
+    <div id="subtexto-grito" class="subtexto-grito">Você pediu!</div>
+  </div>
+
+  <!-- TELA 1: LOGIN E CADASTRO -->
+  <section id="tela-lobby" class="tela ativa">
+    <div class="card-auth">
+      <h1>TRUCATHOS</h1>
+
+      <div class="abas">
+        <button id="aba-login" class="aba ativa">Entrar</button>
+        <button id="aba-cadastro" class="aba">Criar Conta</button>
+      </div>
+
+      <input type="text" id="input-usuario" placeholder="Nome de usuário" maxlength="20" />
+      <input type="password" id="input-senha" placeholder="Senha" maxlength="20" />
+      <input type="password" id="input-confirmar-senha" placeholder="Confirmar senha" maxlength="20" class="escondido" />
+
+      <p id="msg-auth" class="msg-erro"></p>
+
+      <button id="btn-auth">Entrar</button>
+    </div>
+  </section>
+
+  <!-- TELA 2: ESCOLHA DE MESAS + RANKINGS -->
+  <section id="tela-mesas" class="tela">
+    <header class="topo-mesas">
+      <div class="perfil-mini" id="btn-perfil-topo" title="Clique para ver seu perfil e vitórias">
+        <div id="avatar-topo" class="avatar-circulo pequeno"></div>
+        <span>Olá, <strong id="nome-jogador-topo">Jogador</strong></span>
+      </div>
+      <div class="acoes-topo">
+        <button id="btn-abrir-perfil" class="btn-amarelo-peq">Perfil / Histórico</button>
+        <button id="btn-sair" class="btn-secundario">Sair</button>
+      </div>
+    </header>
+
+    <main class="conteudo-mesas">
+      <h2>Escolha uma Mesa</h2>
+      <div class="grid-mesas">
+        <button class="card-mesa" data-mesa="1" data-max="2" data-escuro="false">
+          <span class="mesa-numero">Mesa 1</span>
+          <span class="mesa-tipo">1 x 1</span>
+          <span class="mesa-info">0 / 2 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+
+        <button class="card-mesa" data-mesa="2" data-max="2" data-escuro="false">
+          <span class="mesa-numero">Mesa 2</span>
+          <span class="mesa-tipo">1 x 1</span>
+          <span class="mesa-info">0 / 2 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+
+        <button class="card-mesa" data-mesa="3" data-max="4" data-escuro="false">
+          <span class="mesa-numero">Mesa 3</span>
+          <span class="mesa-tipo">2 x 2</span>
+          <span class="mesa-info">0 / 4 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+
+        <button class="card-mesa" data-mesa="4" data-max="4" data-escuro="false">
+          <span class="mesa-numero">Mesa 4</span>
+          <span class="mesa-tipo">2 x 2</span>
+          <span class="mesa-info">0 / 4 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+
+        <button class="card-mesa mesa-escuro" data-mesa="5" data-max="2" data-escuro="true">
+          <span class="mesa-numero">Mesa 5</span>
+          <span class="mesa-tipo escuro">1 x 1 • SÓ ESCURO</span>
+          <span class="mesa-info">0 / 2 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+
+        <button class="card-mesa mesa-escuro" data-mesa="6" data-max="4" data-escuro="true">
+          <span class="mesa-numero">Mesa 6</span>
+          <span class="mesa-tipo escuro">2 x 2 • SÓ ESCURO</span>
+          <span class="mesa-info">0 / 4 jogadores</span>
+          <span class="mesa-status">Disponível</span>
+        </button>
+      </div>
+
+      <!-- RANKINGS -->
+      <div class="area-rankings">
+        <div class="card-ranking">
+          <h3>🏆 Top 5 — Modo X1</h3>
+          <div id="lista-ranking-x1" class="lista-ranking"></div>
+        </div>
+
+        <div class="card-ranking">
+          <h3>🏆 Top 5 — Modo Duplas (2x2)</h3>
+          <div id="lista-ranking-duplas" class="lista-ranking"></div>
+        </div>
+
+        <div class="card-ranking ranking-escuro">
+          <h3>🌑 Top 5 — Modo Escuro</h3>
+          <div id="lista-ranking-escuro" class="lista-ranking"></div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- TELA: PERFIL (AVATAR + HISTÓRICO CONTRA JOGADORES) -->
+  <section id="tela-perfil" class="tela">
+    <header class="topo-mesas">
+      <strong>Perfil & Histórico</strong>
+      <button id="btn-voltar-perfil" class="btn-secundario">Voltar</button>
+    </header>
+
+    <main class="conteudo-perfil">
+      <div class="card-perfil">
+        <h3 class="titulo-secao-perfil">⚔️ Vitórias contra cada jogador</h3>
+        <div id="lista-vitorias-contra" class="lista-ranking"></div>
+      </div>
+
+      <div class="card-perfil">
+        <h3 class="titulo-secao-perfil">🎨 Personalizar Avatar</h3>
+        <div id="avatar-preview" class="avatar-circulo grande"></div>
+
+        <div class="grupo-opcao">
+          <label>Etnia / Tom de pele</label>
+          <div id="opcoes-pele" class="lista-cores"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Traços (Olhos)</label>
+          <div id="opcoes-olhos" class="lista-botoes"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Expressão</label>
+          <div id="opcoes-expressao" class="lista-botoes"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Estilo do Cabelo</label>
+          <div id="opcoes-cabelo" class="lista-botoes"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Cor do Cabelo</label>
+          <div id="opcoes-cor-cabelo" class="lista-cores"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Barba / Bigode</label>
+          <div id="opcoes-barba" class="lista-botoes"></div>
+        </div>
+
+        <div class="grupo-opcao">
+          <label>Acessório</label>
+          <div id="opcoes-acessorio" class="lista-botoes"></div>
+        </div>
+
+        <button id="btn-salvar-perfil" class="btn-salvar-perfil">Salvar Avatar</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- TELA 3: MESA DE JOGO (MULTIPLAYER 1x1 e 2x2) -->
+  <section id="tela-jogo" class="tela">
+    <header class="placar">
+      <button id="btn-voltar-mesas" class="btn-secundario">← Mesas</button>
+      <div class="placar-item">
+        <small>NÓS</small>
+        <span id="pontos-nos">0</span>
+      </div>
+      <div class="placar-valor">
+        <small>VALENDO</small>
+        <span id="valor-mao">1</span>
+      </div>
+      <div class="placar-item">
+        <small>ELES</small>
+        <span id="pontos-eles">0</span>
+      </div>
+    </header>
+
+    <div class="barra-status-mesa">
+      <span>Mesa <strong id="numero-mesa-ativa">1</strong></span>
+      <span id="badge-modo-mao" class="badge-modo-mao escondido">MÃO DE 11</span>
+      <div class="bolinhas-rodada">
+        <span id="rodada-1" class="bolinha"></span>
+        <span id="rodada-2" class="bolinha"></span>
+        <span id="rodada-3" class="bolinha"></span>
+      </div>
+    </div>
+
+    <!-- Barra com os 4 jogadores nas mesas 2x2 -->
+    <div id="lista-jogadores-mesa" class="lista-jogadores-mesa escondido"></div>
+
+    <main class="mesa">
+      <!-- Animação de embaralhar -->
+      <div id="animacao-embaralhar" class="embaralhar-overlay escondido">
+        <div class="monte-cartas">
+          <div class="carta-monte c1"></div>
+          <div class="carta-monte c2"></div>
+          <div class="carta-monte c3"></div>
+        </div>
+        <span>Embaralhando...</span>
+      </div>
+
+      <!-- Vira -->
+      <div class="area-vira">
+        <small>VIRA</small>
+        <div id="vira" class="slot-vira"></div>
+        <div id="badge-manilha" class="badge-manilha"></div>
+      </div>
+
+      <!-- Jogador do TOPO (adversário no 1x1 / sua DUPLA no 2x2) -->
+      <div class="area-topo-mesa">
+        <div class="linha-jogador-robo">
+          <div class="avatar-tag">
+            <div id="avatar-adversario-jogo" class="avatar-circulo medio"></div>
+            <span id="nome-adversario-jogo" class="nome-robo">Aguardando...</span>
+          </div>
+          <div id="cartas-adversario" class="mao-robo"></div>
+        </div>
+      </div>
+
+      <!-- Jogador da ESQUERDA (apenas no 2x2) -->
+      <div id="area-esquerda" class="area-lateral esquerda escondido">
+        <div class="avatar-tag">
+          <div id="avatar-esquerda" class="avatar-circulo medio"></div>
+          <span id="nome-esquerda" class="nome-robo">...</span>
+        </div>
+        <div id="cartas-esquerda" class="mao-lateral"></div>
+      </div>
+
+      <!-- Jogador da DIREITA (apenas no 2x2) -->
+      <div id="area-direita" class="area-lateral direita escondido">
+        <div class="avatar-tag">
+          <div id="avatar-direita" class="avatar-circulo medio"></div>
+          <span id="nome-direita" class="nome-robo">...</span>
+        </div>
+        <div id="cartas-direita" class="mao-lateral"></div>
+      </div>
+
+      <!-- Zona de Duelo (suporta 2 cartas no 1x1 e 4 cartas no 2x2) -->
+      <div class="zona-duelo">
+        <div id="carta-mesa-adversario" class="slot-duelo"></div>
+        <div class="linha-meio-duelo">
+          <div id="carta-mesa-esquerda" class="slot-duelo escondido"></div>
+          <div id="msg-rodada" class="msg-rodada">Aguardando outro jogador entrar na mesa...</div>
+          <div id="carta-mesa-direita" class="slot-duelo escondido"></div>
+        </div>
+        <div id="carta-mesa" class="slot-duelo"></div>
+      </div>
+    </main>
+
+    <!-- Painel de resposta ao Truco -->
+    <div id="painel-resposta-truco" class="painel-resposta escondido">
+      <p id="texto-pedido-truco">Adversário pediu TRUCO!</p>
+      <div class="btns-resposta">
+        <button id="btn-aceitar-truco" class="btn-verde">Aceitar</button>
+        <button id="btn-aumentar-truco" class="btn-amarelo">Pedir 6</button>
+        <button id="btn-correr-truco" class="btn-cinza">Correr</button>
+      </div>
+    </div>
+
+    <!-- Painel de decisão da MÃO DE 11 -->
+    <div id="painel-mao-11" class="painel-resposta escondido">
+      <p>⚠️ MÃO DE 11! (Vale 3 pontos)</p>
+      <div class="btns-resposta">
+        <button id="btn-jogar-11" class="btn-verde">Jogar (3 pts)</button>
+        <button id="btn-correr-11" class="btn-cinza">Correr (1 pt)</button>
+      </div>
+    </div>
+
+    <!-- Tela de Fim de Jogo (Revanche ou Menu) -->
+    <div id="painel-fim-jogo" class="overlay-fim escondido">
+      <div class="card-fim">
+        <h2 id="titulo-fim-jogo">Fim de Jogo!</h2>
+        <p id="placar-fim-jogo">12 x 0</p>
+        <p id="status-revanche" class="status-revanche"></p>
+        <div class="btns-resposta">
+          <button id="btn-revanche" class="btn-verde">Revanche</button>
+          <button id="btn-ir-menu" class="btn-cinza">Ir para o Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="area-jogador">
+      <div class="linha-minha-mao">
+        <div class="avatar-tag">
+          <div id="avatar-jogador-jogo" class="avatar-circulo medio"></div>
+          <span id="nome-jogador-jogo" class="nome-robo">Você</span>
+        </div>
+        <div id="minhas-cartas" class="mao"></div>
+      </div>
+      <div class="controles">
+        <button id="btn-truco">TRUCO!</button>
+        <button id="btn-trocar-letras" class="escondido">Trocar Letras</button>
+        <button id="btn-esconder" disabled>Esconder</button>
+        <button id="btn-correr">Correr</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Firebase SDK (versão compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script src="script.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+  </script>
+</body>
+</html>

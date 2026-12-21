@@ -1,0 +1,16 @@
+{
+  "name": "TRUCATHOS",
+  "short_name": "TRUCATHOS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#083018",
+  "theme_color": "#0d4b26",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
