@@ -892,42 +892,59 @@ function jogarCartaOnline(idxCarta) {
   ocultarCarta = false;
   btnEsconder.classList.remove("ativo");
 
-  const novaMesa = { ...(estadoOnline.mesa || {}), [meuSlot]: carta };
+  const refJogo = refMesaAtual.child("jogo");
+
+  // Salva a carta primeiro e depois confere direto no Firebase se TODOS jogaram
   const updates = {};
-  updates[`jogo/maos/${meuSlot}`] = mao;
-  updates[`jogo/mesa/${meuSlot}`] = carta;
+  updates[`maos/${meuSlot}`] = mao;
+  updates[`mesa/${meuSlot}`] = carta;
 
-  const slots = ordemSlotsMesa();
-  const todosJogaram = slots.every((s) => !!novaMesa[s]);
-
-  if (!todosJogaram) {
-    const prox = proximoSlot(meuSlot);
-    updates["jogo/turno"] = prox;
-    updates["jogo/mensagem"] = `Vez de ${mesaDadosCache[prox]?.nome || prox}...`;
-    refMesaAtual.update(updates).finally(() => {
+  refJogo.update(updates).then(() => {
+    return refJogo.once("value");
+  }).then((snapshot) => {
+    const jogoAtual = snapshot.val();
+    if (!jogoAtual || jogoAtual.idMao !== idMaoAtual || jogoAtual.maoEncerrada) {
       enviandoJogada = false;
-    });
-  } else {
-    updates["jogo/turno"] = null;
-    updates["jogo/mensagem"] = "Resolvendo rodada...";
-    refMesaAtual.update(updates).then(() => {
-      setTimeout(() => {
-        if (estadoOnline && estadoOnline.idMao === idMaoAtual) {
-          resolverRodadaOnline(novaMesa, idMaoAtual);
-        }
+      return;
+    }
+
+    const slots = ordemSlotsMesa();
+    const mesaReal = jogoAtual.mesa || {};
+    const todosJogaram = slots.every((s) => !!mesaReal[s]);
+
+    if (!todosJogaram) {
+      const prox = proximoSlot(meuSlot);
+      return refJogo.update({
+        turno: prox,
+        mensagem: `Vez de ${mesaDadosCache[prox]?.nome || prox}...`,
+      }).finally(() => {
         enviandoJogada = false;
-      }, 1200);
-    }).catch(() => {
-      enviandoJogada = false;
-    });
-  }
+      });
+    } else {
+      // TODOS jogaram: trava o turno e espera 1.4s para todos verem a última carta na mesa
+      return refJogo.update({
+        turno: null,
+        mensagem: "Resolvendo rodada...",
+      }).then(() => {
+        setTimeout(() => {
+          resolverRodadaOnline(mesaReal, idMaoAtual);
+          enviandoJogada = false;
+        }, 1400);
+      });
+    }
+  }).catch(() => {
+    enviandoJogada = false;
+  });
 }
 
 function resolverRodadaOnline(mesaCompleta, idMaoAtual) {
   if (!estadoOnline || estadoOnline.idMao !== idMaoAtual || estadoOnline.maoEncerrada) return;
 
-  const idxManilha = obterIdxManilha(estadoOnline.vira);
   const slots = ordemSlotsMesa();
+  const todosJogaram = slots.every((s) => mesaCompleta && !!mesaCompleta[s]);
+  if (!todosJogaram) return;
+
+  const idxManilha = obterIdxManilha(estadoOnline.vira);
 
   let maiorForca = -2;
   let vencedorSlot = null;
@@ -1032,8 +1049,15 @@ function encerrarMaoOnline(timeVencedor, idMaoAtual = null, motivo = "") {
       }
     } else {
       const quemComeca = timeVencedor === "nos" ? "j1" : "j2";
+      const idMaoEncerrada = jogoAtualizado.idMao;
       setTimeout(() => {
-        iniciarNovaMaoOnline(jogoAtualizado.pontos.nos, jogoAtualizado.pontos.eles, quemComeca);
+        // Só embaralha se a mesa ainda estiver nessa mão pausada (evita embaralhamento duplo)
+        refJogo.once("value").then((snap) => {
+          const j = snap.val();
+          if (j && j.idMao === idMaoEncerrada && j.status === "pausa") {
+            iniciarNovaMaoOnline(j.pontos.nos, j.pontos.eles, quemComeca);
+          }
+        });
       }, 2200);
     }
   });
