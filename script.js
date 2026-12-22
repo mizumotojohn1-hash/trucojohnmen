@@ -684,23 +684,46 @@ function iniciarNovaMaoOnline(placarNos = 0, placarEles = 0, quemComeca = "j1") 
     maos[s] = [baralho.pop(), baralho.pop(), baralho.pop()];
   });
 
+  // Detecta Mão de 11 e Mão de Ferro (11x11)
+  let modoEspecial = "normal";
+  let timeMao11 = null;
+  let gritoInicial = null;
+  let statusInicial = "jogando";
+
+  if (placarNos === 11 && placarEles === 11) {
+    modoEspecial = "ferro";
+    gritoInicial = { id: Date.now(), valor: "ferro", texto: "11 x 11! Cartas no escuro!" };
+  } else if (placarNos === 11 || placarEles === 11) {
+    modoEspecial = "mao11";
+    timeMao11 = placarNos === 11 ? "nos" : "eles";
+    statusInicial = "mao11";
+    gritoInicial = { id: Date.now(), valor: 11, texto: `Mão de 11 para ${timeMao11 === "nos" ? "NÓS" : "ELES"}!` };
+  }
+
   refMesaAtual.child("jogo").set({
     idMao: Date.now(),
-    status: "jogando",
+    status: statusInicial,
+    modoEspecial,
+    timeMao11,
     maoEncerrada: false,
     avisoPonto: null,
     vira,
     maos,
     mesa: {},
-    turno: quemComeca,
+    turno: statusInicial === "mao11" ? null : quemComeca,
     peInicial: quemComeca,
     primeiroDaRodada: quemComeca,
-    valorMao: 1,
+    valorMao: modoEspecial === "mao11" ? 1 : 1,
     pontos: { nos: placarNos, eles: placarEles },
     resultados: [],
     pedidoTruco: null,
-    mensagem: `Vez de ${mesaDadosCache[quemComeca]?.nome || quemComeca}!`,
-    grito: null,
+    mensagem:
+      modoEspecial === "ferro"
+        ? "MÃO DE FERRO! Todas as cartas no escuro!"
+        : modoEspecial === "mao11"
+        ? `Aguardando decisão da Mão de 11...`
+        : `Vez de ${mesaDadosCache[quemComeca]?.nome || quemComeca}!`,
+    grito: gritoInicial,
     rankingSalvo: false,
   });
 }
@@ -761,12 +784,11 @@ function escutarMesaOnline() {
     }
   });
 }
-
 function renderizarJogoOnline(jogo, pos) {
   if (!jogo || !jogo.vira) return;
 
   // Dispara embaralhamento no PC e no celular toda vez que uma mão nova começa
-  if (jogo.idMao && jogo.idMao !== ultimaMaoEmbaralhada && jogo.status === "jogando") {
+  if (jogo.idMao && jogo.idMao !== ultimaMaoEmbaralhada && (jogo.status === "jogando" || jogo.status === "mao11")) {
     ultimaMaoEmbaralhada = jogo.idMao;
     mostrarAnimacaoEmbaralhar();
   }
@@ -787,6 +809,20 @@ function renderizarJogoOnline(jogo, pos) {
 
   viraSlot.innerHTML = criarHtmlCarta(jogo.vira, true, false);
   badgeManilha.textContent = `MANILHA: ${valorManilha}`;
+
+  // Badge da Mão de 11 / Mão de Ferro / Modo Escuro
+  if (jogo.modoEspecial === "ferro") {
+    badgeModoMao.textContent = "MÃO DE FERRO";
+    badgeModoMao.className = "badge-modo-mao ferro";
+  } else if (jogo.modoEspecial === "mao11") {
+    badgeModoMao.textContent = "MÃO DE 11";
+    badgeModoMao.className = "badge-modo-mao";
+  } else if (mesaSempreEscuro) {
+    badgeModoMao.textContent = "MODO ESCURO";
+    badgeModoMao.className = "badge-modo-mao ferro";
+  } else {
+    badgeModoMao.classList.add("escondido");
+  }
 
   document.querySelector(".area-jogador .avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.baixo);
   document.querySelector(".area-topo-mesa .avatar-tag")?.classList.toggle("vez-ativa", jogo.turno === pos.topo);
@@ -809,10 +845,11 @@ function renderizarJogoOnline(jogo, pos) {
   const minhaMao = maos[meuSlot] || [];
   minhasCartasEl.innerHTML = "";
   const ehMinhaVez = jogo.status === "jogando" && jogo.turno === meuSlot && !jogo.pedidoTruco;
+  const cartaNoEscuro = mesaSempreEscuro || jogo.modoEspecial === "ferro";
 
   minhaMao.forEach((carta, idx) => {
     const wrapper = document.createElement("div");
-    wrapper.innerHTML = mesaSempreEscuro
+    wrapper.innerHTML = cartaNoEscuro
       ? `<div class="carta-escondida-mesa ferro">ESCURO</div>`
       : criarHtmlCarta(carta, false, carta.idxValor === idxManilha);
     const el = wrapper.firstElementChild;
@@ -829,12 +866,15 @@ function renderizarJogoOnline(jogo, pos) {
     cartasDireitaEl.innerHTML = maoDir.map(() => `<div class="carta-verso-lateral"></div>`).join("");
   }
 
-  btnTruco.disabled = !ehMinhaVez || valorMao >= 12;
-  btnEsconder.disabled = !ehMinhaVez || mesaSempreEscuro;
-  btnCorrer.disabled = !ehMinhaVez;
+  // Bloqueia Truco na Mão de 11 e na Mão de Ferro
+  const bloqueadoTruco = jogo.modoEspecial === "mao11" || jogo.modoEspecial === "ferro";
+  btnTruco.disabled = !ehMinhaVez || valorMao >= 12 || bloqueadoTruco;
+  btnEsconder.disabled = !ehMinhaVez || cartaNoEscuro;
+  btnCorrer.disabled = !ehMinhaVez || jogo.status === "mao11";
   const proxValor = ESCALA_TRUCO[ESCALA_TRUCO.indexOf(valorMao) + 1];
   btnTruco.textContent = proxValor ? NOMES_APOSTAS[proxValor] : "MÁXIMO";
 
+  // Painel de pedido de Truco
   if (jogo.pedidoTruco) {
     const p = jogo.pedidoTruco;
     const pediDoMeuTime = timeDoSlot(p.de) === mTime;
@@ -846,14 +886,35 @@ function renderizarJogoOnline(jogo, pos) {
       document.getElementById("texto-pedido-truco").textContent = `${nomePediu} pediu ${NOMES_APOSTAS[p.para]}`;
       const btnAumentar = document.getElementById("btn-aumentar-truco");
       const prox = ESCALA_TRUCO[ESCALA_TRUCO.indexOf(p.para) + 1];
-      if (prox) { btnAumentar.classList.remove("escondido"); btnAumentar.textContent = `Pedir ${prox}`; }
-      else btnAumentar.classList.add("escondido");
+      if (prox) {
+        btnAumentar.classList.remove("escondido");
+        btnAumentar.textContent = `Pedir ${prox}`;
+      } else {
+        btnAumentar.classList.add("escondido");
+      }
       painelResposta.classList.remove("escondido");
     }
   } else {
     painelResposta.classList.add("escondido");
     const nomeVez = mesaDadosCache[jogo.turno]?.nome || "";
-    msgRodadaEl.textContent = ehMinhaVez ? "Sua vez de jogar!" : nomeVez ? `Vez de ${nomeVez}...` : (jogo.mensagem || "Aguardando...");
+    msgRodadaEl.textContent = ehMinhaVez
+      ? "Sua vez de jogar!"
+      : nomeVez
+      ? `Vez de ${nomeVez}...`
+      : (jogo.mensagem || "Aguardando...");
+  }
+
+  // Painel de decisão da Mão de 11
+  if (jogo.status === "mao11") {
+    if (jogo.timeMao11 === mTime) {
+      painelMao11.classList.remove("escondido");
+      msgRodadaEl.textContent = "MÃO DE 11! Você aceita jogar valendo 3 pontos?";
+    } else {
+      painelMao11.classList.add("escondido");
+      msgRodadaEl.textContent = "Aguardando o adversário decidir a Mão de 11...";
+    }
+  } else {
+    painelMao11.classList.add("escondido");
   }
 
   if (jogo.grito && jogo.grito.id !== ultimoGritoVisto) {
