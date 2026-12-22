@@ -763,7 +763,7 @@ function escutarMesaOnline() {
 }
 
 function renderizarJogoOnline(jogo, pos) {
-  if (!jogo || !jogo.vira || !jogo.maos) return;
+  if (!jogo || !jogo.vira) return;
 
   // Dispara embaralhamento no PC e no celular toda vez que uma mão nova começa
   if (jogo.idMao && jogo.idMao !== ultimaMaoEmbaralhada && jogo.status === "jogando") {
@@ -928,8 +928,15 @@ function jogarCartaOnline(idxCarta) {
         mensagem: "Resolvendo rodada...",
       }).then(() => {
         setTimeout(() => {
-          resolverRodadaOnline(mesaReal, idMaoAtual);
-          enviandoJogada = false;
+          // Busca a mesa atualizada direto do servidor para garantir que todas as cartas apareceram
+          refJogo.once("value").then((snapFinal) => {
+            const jFinal = snapFinal.val();
+            if (jFinal && jFinal.idMao === idMaoAtual && !jFinal.maoEncerrada) {
+              resolverRodadaOnline(jFinal.mesa || {}, idMaoAtual);
+            }
+          }).finally(() => {
+            enviandoJogada = false;
+          });
         }, 1400);
       });
     }
@@ -942,7 +949,6 @@ function resolverRodadaOnline(mesaCompleta, idMaoAtual) {
   if (!estadoOnline || estadoOnline.idMao !== idMaoAtual || estadoOnline.maoEncerrada) return;
 
   const slots = ordemSlotsMesa();
-  // Trava de segurança: nunca resolve nem embaralha se faltar carta de algum jogador
   const todosJogaram = slots.every((s) => mesaCompleta && !!mesaCompleta[s]);
   if (!todosJogaram) return;
 
