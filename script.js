@@ -425,7 +425,34 @@ const btnEsconder = document.getElementById("btn-esconder");
 const btnCorrer = document.getElementById("btn-correr");
 
 const painelResposta = document.getElementById("painel-resposta-truco");
-const painelMao11 = document.getElementById("painel-mao-11");
+const painelMao11El = document.getElementById("painel-mao-11");
+if (painelMao11El) {
+  const botoesMao11 = painelMao11El.querySelectorAll("button");
+
+  // 1º botão = Aceitar (jogar valendo 3) | 2º botão = Correr (adversário ganha 1)
+  const btnAceitar = document.getElementById("btn-aceitar-mao11") || document.getElementById("btn-aceitar-11") || botoesMao11[0];
+  const btnCorrer11 = document.getElementById("btn-correr-mao11") || document.getElementById("btn-correr-11") || botoesMao11[1];
+
+  if (btnAceitar) {
+    btnAceitar.addEventListener("click", () => {
+      if (!estadoOnline || estadoOnline.status !== "mao11" || estadoOnline.timeMao11 !== meuTime()) return;
+      const quemComeca = estadoOnline.peInicial || "j1";
+      refMesaAtual.child("jogo").update({
+        status: "jogando",
+        valorMao: 3,
+        turno: quemComeca,
+        mensagem: `Mão de 11 aceita! Valendo 3 pontos! Vez de ${mesaDadosCache[quemComeca]?.nome || quemComeca}!`,
+      });
+    });
+  }
+
+  if (btnCorrer11) {
+    btnCorrer11.addEventListener("click", () => {
+      if (!estadoOnline || estadoOnline.status !== "mao11" || estadoOnline.timeMao11 !== meuTime()) return;
+      encerrarMaoOnline(timeAdversario(), estadoOnline.idMao, "Correu da Mão de 11!");
+    });
+  }
+}
 const painelFimJogo = document.getElementById("painel-fim-jogo");
 const btnRevanche = document.getElementById("btn-revanche");
 const btnIrMenu = document.getElementById("btn-ir-menu");
@@ -874,6 +901,18 @@ function renderizarJogoOnline(jogo, pos) {
   const proxValor = ESCALA_TRUCO[ESCALA_TRUCO.indexOf(valorMao) + 1];
   btnTruco.textContent = proxValor ? NOMES_APOSTAS[proxValor] : "MÁXIMO";
 
+  // Regra de trocar as letras: mostra o botão se todas as 3 cartas da mão forem letras (Q, J, K, A)
+  const temTresLetras =
+    minhaMao.length === 3 &&
+    !cartaNoEscuro &&
+    minhaMao.every((c) => ["Q", "J", "K", "A"].includes(c.valor));
+
+  if (btnTrocarLetras) {
+    const podeTrocar = ehMinhaVez && temTresLetras && jogo.status === "jogando" && !(jogo.resultados && jogo.resultados.length > 0);
+    btnTrocarLetras.classList.toggle("escondido", !podeTrocar);
+    btnTrocarLetras.disabled = !podeTrocar;
+  }
+
   // Painel de pedido de Truco
   if (jogo.pedidoTruco) {
     const p = jogo.pedidoTruco;
@@ -1176,6 +1215,20 @@ btnCorrer.addEventListener("click", () => {
 btnRevanche.addEventListener("click", () => {
   iniciarNovaMaoOnline(0, 0, "j1");
 });
+
+if (btnTrocarLetras) {
+  btnTrocarLetras.addEventListener("click", () => {
+    if (!estadoOnline || estadoOnline.turno !== meuSlot || estadoOnline.status !== "jogando") return;
+    if (estadoOnline.resultados && estadoOnline.resultados.length > 0) return;
+
+    // Embaralha e distribui uma nova mão mantendo o placar e o mesmo peInicial
+    iniciarNovaMaoOnline(
+      estadoOnline.pontos?.nos || 0,
+      estadoOnline.pontos?.eles || 0,
+      estadoOnline.peInicial || "j1"
+    );
+  });
+}
 
 function sairDaMesaOnline() {
   if (refMesaAtual && meuSlot) {
